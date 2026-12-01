@@ -572,11 +572,12 @@ const contextMenu = (function() {
 	////////////////////////////////////////////////////////////////////////////////////
 	function initializeHTML() {
 
+		const menuItems = getContextMenuItems();
 		const fragment = document.createDocumentFragment();
 
-		for(let i=0, len=ContextMenuItems.length; i<len; ++i) {
+		for(let i=0, len=menuItems.length; i<len; ++i) {
 
-			const menuItem = ContextMenuItems[i];
+			const menuItem = menuItems[i];
 
 			fragment.appendChild(createMenuItemElement(menuItem));
 
@@ -590,7 +591,7 @@ const contextMenu = (function() {
 			}
 
 			// if a new group is coming up then add a separator
-			if( (i < ContextMenuItems.length-1) && (menuItem.group < ContextMenuItems[i+1].group) ) {
+			if( (i < menuItems.length-1) && (menuItem.group < menuItems[i+1].group) ) {
 				const elmHr = document.createElement("hr");
 				elmHr.className = "ctx-menu-group-separator";
 				elmHr.setAttribute("data-group", menuItem.group);

@@ -24,7 +24,7 @@
 	initialization();
 
 	////////////////////////////////////////////////////////////////////////////////////
-	function initialization() {
+	async function initialization() {
 
 		browser.runtime.onMessage.addListener(onRuntimeMessage);						// Messages handler
 		browser.runtime.onInstalled.addListener(onRuntimeInstalled);					// Sage-Like was installed
@@ -40,6 +40,8 @@
 			{ urls: ["http://*/*", "https://*/*"], types: ["main_frame"] },		// filter: only HTTP web pages that are top-level documents loaded into a tab.
 			["blocking", "responseHeaders"]
 		);
+
+		await localization.initialize();
 
 		handlePrefStrictRssContentTypes();										// Check if web response can be displayed as feedPreview
 		handlePrefDetectFeedsInWebPage();										// Check if page has feeds for page popup
@@ -74,8 +76,7 @@
 					message.details === Global.MSGD_PREF_CHANGE_STRICT_RSS_CONTENT_TYPES) {
 					handlePrefStrictRssContentTypes();
 				}
-				if (message.details === Global.MSGD_PREF_CHANGE_ALL ||
-					message.details === Global.MSGD_PREF_CHANGE_SHOW_TRY_OPEN_LINK_IN_FEED_PREVIEW) {
+				if (message.details === Global.MSGD_PREF_CHANGE_SHOW_TRY_OPEN_LINK_IN_FEED_PREVIEW) {
 					handlePrefShowTryOpenLinkInFeedPreview();
 				}
 				break;
@@ -462,10 +463,14 @@
 		let showTryOpenLinkInFeedPreview = await prefs.getShowTryOpenLinkInFeedPreview();
 
 		if(showTryOpenLinkInFeedPreview) {
-			browser.menus.create({
-				id: MENU_ITEM_ID_TRY_OPEN_LINK_IN_FEED_PREVIEW,
-				title: "Try to Open Link in Feed Preview",
-				contexts: ["link", "selection"],
+			browser.menus.update(MENU_ITEM_ID_TRY_OPEN_LINK_IN_FEED_PREVIEW, {
+				title: i18n("js_backgroundMenuTryOpenLink"),
+			}).catch(() => {
+				browser.menus.create({
+					id: MENU_ITEM_ID_TRY_OPEN_LINK_IN_FEED_PREVIEW,
+					title: i18n("js_backgroundMenuTryOpenLink"),
+					contexts: ["link", "selection"],
+				});
 			});
 		} else {
 			// if called from initialization(), remove() will not find the menu. There is no get() or exists() method to check first.
@@ -476,6 +481,11 @@
 
 	////////////////////////////////////////////////////////////////////////////////////
 	function showPageAction(tabId) {
+
+		browser.pageAction.setTitle({
+			tabId: tabId,
+			title: i18n("extSubscribeUsingSageLike"),
+		});
 
 		browser.pageAction.setIcon({
 			tabId: tabId,

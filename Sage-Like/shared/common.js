@@ -1,6 +1,233 @@
 "use strict"
 
 /////////////////////////////////////////////////////////////////////////////////////////////
+const LOCALIZATION_DEFAULT_MODE = "browser";
+const LOCALIZATION_SUPPORTED_LOCALES = Object.freeze(["en", "fr", "he", "ja"]);
+
+/////////////////////////////////////////////////////////////////////////////////////////////
+const localization = (function() {
+
+	let m_selectedLocale = LOCALIZATION_DEFAULT_MODE;
+	let m_effectiveLocale = "en";
+	let m_selectedCatalog = null;
+	let m_fallbackCatalog = null;
+	let m_readyPromise = null;
+
+	////////////////////////////////////////////////////////////////////////////////////
+	function normalizeLocale(locale) {
+		if(typeof(locale) !== "string" || locale.length === 0) return "";
+		const normalized = locale.toLowerCase().replace("_", "-").split("-")[0];
+		return LOCALIZATION_SUPPORTED_LOCALES.includes(normalized) ? normalized : "";
+	}
+
+	////////////////////////////////////////////////////////////////////////////////////
+	function getBrowserBaseLocale() {
+		return normalizeLocale(browser.i18n.getUILanguage()) || "en";
+	}
+
+	////////////////////////////////////////////////////////////////////////////////////
+	function getDocumentDirection() {
+		return (getResolvedLocale() === "he") ? "rtl" : "ltr";
+	}
+
+	////////////////////////////////////////////////////////////////////////////////////
+	function getDocumentLanguage() {
+		if(m_selectedLocale === LOCALIZATION_DEFAULT_MODE) {
+			return browser.i18n.getUILanguage();
+		}
+		return getResolvedLocale();
+	}
+
+	////////////////////////////////////////////////////////////////////////////////////
+	function getResolvedLocale() {
+		if(m_selectedLocale === LOCALIZATION_DEFAULT_MODE) {
+			return getBrowserBaseLocale();
+		}
+		return m_effectiveLocale;
+	}
+
+	////////////////////////////////////////////////////////////////////////////////////
+	function parseJsonWithComments(jsonText) {
+		let inString = false;
+		let stringQuote = "";
+		let escaped = false;
+		let inLineComment = false;
+		let inBlockComment = false;
+		let out = "";
+
+		for(let i = 0; i < jsonText.length; ++i) {
+			const ch = jsonText[i];
+			const next = (i + 1 < jsonText.length) ? jsonText[i + 1] : "";
+
+			if(inLineComment) {
+				if(ch === "\n" || ch === "\r") {
+					inLineComment = false;
+					out += ch;
+				}
+				continue;
+			}
+
+			if(inBlockComment) {
+				if(ch === "*" && next === "/") {
+					inBlockComment = false;
+					++i;
+				}
+				continue;
+			}
+
+			if(inString) {
+				out += ch;
+				if(escaped) {
+					escaped = false;
+				} else if(ch === "\\") {
+					escaped = true;
+				} else if(ch === stringQuote) {
+					inString = false;
+					stringQuote = "";
+				}
+				continue;
+			}
+
+			if(ch === "\"" || ch === "'") {
+				inString = true;
+				stringQuote = ch;
+				out += ch;
+				continue;
+			}
+
+			if(ch === "/" && next === "/") {
+				inLineComment = true;
+				++i;
+				continue;
+			}
+
+			if(ch === "/" && next === "*") {
+				inBlockComment = true;
+				++i;
+				continue;
+			}
+
+			out += ch;
+		}
+
+		return JSON.parse(out);
+	}
+
+	////////////////////////////////////////////////////////////////////////////////////
+	async function loadCatalog(locale) {
+		try {
+			const response = await fetch(browser.runtime.getURL(`_locales/${locale}/messages.json`));
+			if(!response.ok) throw new Error(`HTTP ${response.status}`);
+			return parseJsonWithComments(await response.text());
+		} catch(error) {
+			console.log("[Sage-Like] Failed to load locale catalog", locale, error);
+			return null;
+		}
+	}
+
+	////////////////////////////////////////////////////////////////////////////////////
+	function applySubstitutions(message, placeholders, substitutions) {
+		if(typeof(message) !== "string") return "";
+		if(substitutions === null || substitutions === undefined) return message;
+
+		const values = Array.isArray(substitutions) ? substitutions.map(x => String(x)) : [String(substitutions)];
+		let result = message;
+
+		if(!!placeholders && typeof(placeholders) === "object") {
+			for(const [name, details] of Object.entries(placeholders)) {
+				const idx = parseInt(String(details?.content ?? "").replace(/\$/g, ""), 10) - 1;
+				if(idx >= 0 && idx < values.length) {
+					result = result.replaceAll(`$${name}$`, values[idx]);
+				}
+			}
+		}
+
+		for(let i=0; i<values.length; ++i) {
+			result = result.replaceAll(`$${i+1}$`, values[i]);
+			result = result.replaceAll(`$${i+1}`, values[i]);
+		}
+
+		return result;
+	}
+
+	////////////////////////////////////////////////////////////////////////////////////
+	function getCatalogMessage(catalog, messageName, substitutions = null) {
+		if(!catalog || !catalog[messageName] || typeof(catalog[messageName].message) !== "string") {
+			return null;
+		}
+		const entry = catalog[messageName];
+		return applySubstitutions(entry.message, entry.placeholders, substitutions);
+	}
+
+	////////////////////////////////////////////////////////////////////////////////////
+	async function initialize() {
+
+		if(m_readyPromise !== null) {
+			return m_readyPromise;
+		}
+
+		m_readyPromise = (async () => {
+
+			const selectedLocale = normalizeLocale(await prefs.getUILocale()) || LOCALIZATION_DEFAULT_MODE;
+
+			m_selectedLocale = selectedLocale;
+			m_effectiveLocale = (selectedLocale === LOCALIZATION_DEFAULT_MODE) ? getBrowserBaseLocale() : selectedLocale;
+
+			if(m_selectedLocale !== LOCALIZATION_DEFAULT_MODE) {
+				m_selectedCatalog = await loadCatalog(m_effectiveLocale);
+				m_fallbackCatalog = (m_effectiveLocale === "en") ? m_selectedCatalog : await loadCatalog("en");
+			}
+		})();
+
+		try {
+			await m_readyPromise;
+		} catch(error) {
+			console.log("[Sage-Like] Failed to initialize localization", error);
+			m_selectedLocale = LOCALIZATION_DEFAULT_MODE;
+			m_effectiveLocale = getBrowserBaseLocale();
+			m_selectedCatalog = null;
+			m_fallbackCatalog = null;
+		}
+
+		return m_readyPromise;
+	}
+
+	////////////////////////////////////////////////////////////////////////////////////
+	function getMessage(messageName, substitutions = null) {
+
+		if(messageName === "@@bidi_dir") return getDocumentDirection();
+		if(messageName === "@@ui_locale") return getDocumentLanguage();
+
+		if(m_selectedLocale === LOCALIZATION_DEFAULT_MODE || m_selectedCatalog === null) {
+			return null;
+		}
+
+		let message = getCatalogMessage(m_selectedCatalog, messageName, substitutions);
+		if(message !== null) return message;
+
+		message = getCatalogMessage(m_fallbackCatalog, messageName, substitutions);
+		return message;
+	}
+
+	return {
+		defaultMode: LOCALIZATION_DEFAULT_MODE,
+		supportedLocales: LOCALIZATION_SUPPORTED_LOCALES,
+		initialize: initialize,
+		getMessage: getMessage,
+		getDocumentDirection: getDocumentDirection,
+		getDocumentLanguage: getDocumentLanguage,
+		getResolvedLocale: getResolvedLocale,
+		getSelectedLocale: () => m_selectedLocale,
+	};
+})();
+
+/////////////////////////////////////////////////////////////////////////////////////////////
+const i18n = (messageName, substitutions = null) => {
+	const localizedMessage = localization.getMessage(messageName, substitutions);
+	return (localizedMessage !== null ? localizedMessage : browser.i18n.getMessage(messageName, substitutions));
+};
+
+/////////////////////////////////////////////////////////////////////////////////////////////
 class Locker {
 	#_lockRequestCounter = 0
 	lock() {
@@ -254,12 +481,12 @@ const slPrototypes = (function() {
 
 	//////////////////////////////////////////////////////////////////////
 	Date.prototype.toWebExtensionLocaleString = function() {
-		return this.toLocaleString(undefined, LONG_DATE_TIME_FORMAT_OPTIONS);
+		return this.toLocaleString(localization.getDocumentLanguage(), LONG_DATE_TIME_FORMAT_OPTIONS);
 	};
 
 	//////////////////////////////////////////////////////////////////////
 	Date.prototype.toWebExtensionLocaleShortString = function() {
-		return this.toLocaleString(undefined, SHORT_DATE_TIME_FORMAT_OPTIONS);
+		return this.toLocaleString(localization.getDocumentLanguage(), SHORT_DATE_TIME_FORMAT_OPTIONS);
 	};
 
 	//////////////////////////////////////////////////////////////////////
@@ -268,18 +495,22 @@ const slPrototypes = (function() {
 		// using NO-BREAK SPACE instead of regular space so its textual signature will be unique for replacements
 
 		let msSpan = Date.now() - this.getTime();
-		let v, str = msSpan > 0 ? "%\u00a0ago" : "in\u00a0%";
+		const isPast = msSpan > 0;
+		let v, unit;
 
 		msSpan = Math.abs(msSpan);
 
-		// Calc milliseconds in period
-		if(		(v = Math.trunc(msSpan/31536000000)) > 0 ) return str.replace("%", `${v}\u00a0year${v > 1 ? "s" : ""}`);	// ms in 1 year : 31536000000 (1000*60*60*24*365)
-		else if((v = Math.trunc(msSpan/2592000000))  > 0 ) return str.replace("%", `${v}\u00a0month${v > 1 ? "s" : ""}`);	// ms in 1 mon  :  2592000000 (1000*60*60*24*30)
-		else if((v = Math.trunc(msSpan/86400000))    > 0 ) return str.replace("%", `${v}\u00a0day${v > 1 ? "s" : ""}`);		// ms in 1 day  :    86400000 (1000*60*60*24)
-		else if((v = Math.trunc(msSpan/3600000))     > 0 ) return str.replace("%", `${v}\u00a0hour${v > 1 ? "s" : ""}`);	// ms in 1 hour :     3600000 (1000*60*60)
-		else if((v = Math.trunc(msSpan/60000))       > 0 ) return str.replace("%", `${v}\u00a0minute${v > 1 ? "s" : ""}`);	// ms in 1 min  :       60000 (1000*60)
-		else if((v = Math.trunc(msSpan/1000))        > 0 ) return str.replace("%", `${v}\u00a0second${v > 1 ? "s" : ""}`);	// ms in 1 sec  :        1000
-		else return "just\u00a0now";
+		if(		(v = Math.trunc(msSpan/31536000000)) > 0) unit = (v > 1 ? "years" : "year");		// ms in 1 year : 31536000000 (1000*60*60*24*365)
+		else if((v = Math.trunc(msSpan/2592000000))  > 0) unit = (v > 1 ? "months" : "month");		// ms in 1 mon  :  2592000000 (1000*60*60*24*30)
+		else if((v = Math.trunc(msSpan/86400000))    > 0) unit = (v > 1 ? "days" : "day");			// ms in 1 day  :    86400000 (1000*60*60*24)
+		else if((v = Math.trunc(msSpan/3600000))     > 0) unit = (v > 1 ? "hours" : "hour");		// ms in 1 hour :     3600000 (1000*60*60)
+		else if((v = Math.trunc(msSpan/60000))       > 0) unit = (v > 1 ? "minutes" : "minute");	// ms in 1 min  :       60000 (1000*60)
+		else if((v = Math.trunc(msSpan/1000))        > 0) unit = (v > 1 ? "seconds" : "second");	// ms in 1 sec  :        1000
+		else return i18n("js_commonRelativeTimeJustNow").replace(/ /g, "\u00a0"); // 'NO-BREAK SPACE'
+
+		const unitKey = i18n("js_commonRelativeTime_" + unit, v.toString());
+
+		return (isPast ? i18n("js_commonRelativeTimeAgo", unitKey) : i18n("js_commonRelativeTimeIn", unitKey)).replace(/ /g, "\u00a0"); // 'NO-BREAK SPACE'
 	};
 
 	//////////////////////////////////////////////////////////////////////
@@ -650,6 +881,7 @@ const prefs = (function() {
 		COLOR_FEED_ITEM_DESC_TEXT:			{ name: "pref_colorFeedItemDescText",			default: "#000000"										},
 		DETECT_FEEDS_IN_WEB_PAGE:			{ name: "pref_detectFeedsInWebPage",			default: true											},
 		UI_DENSITY:							{ name: "pref_UIDensity",						default: "19;18"										},
+		UI_LOCALE:							{ name: "pref_uiLocale", 						default: localization.defaultMode							},
 		FONT_NAME:							{ name: "pref_fontName",						default: "(Browser Default)"							},
 		FONT_SIZE_PERCENT:					{ name: "pref_fontSizePercent",					default: "100"											},
 		COLOR_BACKGROUND:					{ name: "pref_colorBk",							default: "#F3F3F3"										},
@@ -704,6 +936,7 @@ const prefs = (function() {
 	function getColorFeedItemDescText()			{ return _getPreferenceValue(PREF.COLOR_FEED_ITEM_DESC_TEXT); }
 	function getDetectFeedsInWebPage()			{ return _getPreferenceValue(PREF.DETECT_FEEDS_IN_WEB_PAGE); }
 	function getUIDensity()						{ return _getPreferenceValue(PREF.UI_DENSITY); }
+	function getUILocale()						{ return _getPreferenceValue(PREF.UI_LOCALE); }
 	function getFontName()						{ return _getPreferenceValue(PREF.FONT_NAME); }
 	function getFontSizePercent()				{ return _getPreferenceValue(PREF.FONT_SIZE_PERCENT); }
 	function getColorBackground()				{ return _getPreferenceValue(PREF.COLOR_BACKGROUND); }
@@ -743,6 +976,7 @@ const prefs = (function() {
 	function setColorFeedItemDescText(value)		{ return _setPreferenceValue(PREF.COLOR_FEED_ITEM_DESC_TEXT, value); }
 	function setDetectFeedsInWebPage(value)			{ return _setPreferenceValue(PREF.DETECT_FEEDS_IN_WEB_PAGE, value); }
 	function setUIDensity(value)					{ return _setPreferenceValue(PREF.UI_DENSITY, value); }
+	function setUILocale(value)					{ return _setPreferenceValue(PREF.UI_LOCALE, value); }
 	function setFontName(value)						{ return _setPreferenceValue(PREF.FONT_NAME, value); }
 	function setFontSizePercent(value)				{ return _setPreferenceValue(PREF.FONT_SIZE_PERCENT, value); }
 	function setColorBackground(value)				{ return _setPreferenceValue(PREF.COLOR_BACKGROUND, value); }
@@ -889,6 +1123,7 @@ const prefs = (function() {
 		getColorFeedItemDescText: getColorFeedItemDescText,
 		getDetectFeedsInWebPage: getDetectFeedsInWebPage,
 		getUIDensity: getUIDensity,
+		getUILocale: getUILocale,
 		getFontName: getFontName,
 		getFontSizePercent: getFontSizePercent,
 		getColorBackground: getColorBackground,
@@ -927,6 +1162,7 @@ const prefs = (function() {
 		setColorFeedItemDescText: setColorFeedItemDescText,
 		setDetectFeedsInWebPage: setDetectFeedsInWebPage,
 		setUIDensity: setUIDensity,
+		setUILocale: setUILocale,
 		setFontName: setFontName,
 		setFontSizePercent: setFontSizePercent,
 		setColorBackground: setColorBackground,
@@ -1093,7 +1329,7 @@ const slUtil = (function() {
 				resolve(text);
 			}).catch((error) => {
 				console.log("[Sage-Like]", "navigator.clipboard.readText()", error);
-				reject(new Error("Failed to read data from clipboard"));
+				reject(new Error(i18n("js_commonUtilClipboardReadError")));
 			});
 		});
 	}
@@ -1588,15 +1824,14 @@ const slUtil = (function() {
 	////////////////////////////////////////////////////////////////////////////////////
 	function incognitoErrorMessage(nativeError) {
 		if(!!(nativeError.toString().match(/\bpermission for incognito mode\b/))) {
-			return "Sage-Like extension is not allowed to run in private windows.\n" +
-					"If you're interested, here's how you can change that:" +
+			return i18n("js_commonUtilIncognitoErrorIntro") +
 					"<ol style='margin-top:5px;padding-inline-start:30px;'>" +
-						"<li>Click the menu button (3 horizontal lines).</li>" +
-						"<li>Select \"Add-ons\" or \"Extensions\" from the menu.</li>" +
-						"<li>Select \"Extensions\" on the left side.</li>" +
-						"<li>Click on the \"Sage-Like\" extension.</li>" +
-						"<li>Scroll down to \"Run in Private Windows\" option.</li>" +
-						"<li>Click the \"Allow\" radio button.</li>" +
+						`<li>${i18n("js_commonUtilIncognitoErrorStep1")}</li>` +
+						`<li>${i18n("js_commonUtilIncognitoErrorStep2")}</li>` +
+						`<li>${i18n("js_commonUtilIncognitoErrorStep3")}</li>` +
+						`<li>${i18n("js_commonUtilIncognitoErrorStep4")}</li>` +
+						`<li>${i18n("js_commonUtilIncognitoErrorStep5")}</li>` +
+						`<li>${i18n("js_commonUtilIncognitoErrorStep6")}</li>` +
 					"</ol>";
 		}
 		return nativeError.toString().escapeMarkup();
@@ -1745,9 +1980,13 @@ const slUtil = (function() {
 
 	////////////////////////////////////////////////////////////////////////////////////
 	function refreshUpdateTimeFormattedString(str) {
-		const re = new RegExp("^Update:\\u2003(.+?) \\(([0-9a-z\\u00a0]+)\\)$", "m");
+
+		let re = new RegExp(`^${i18n("js_commonUtilFeedTooltipUpdate")}\\u2003(.+?) \\(([0-9a-z\\u00a0]+)\\)$`, "m");
 		const found = str.match(re);
-		if(!!found && found.length >= 3 && /\b(now|sec|min)/.test(found[2])) {	// update only short time periods 'just now', 'second', 'minute'
+
+		// update only short time periods 'just now', 'second', 'minute'
+		re = new RegExp(`\\b(${i18n("js_commonRelativeTimeShortJustNow")}|${i18n("js_commonRelativeTimeShortSecond")}|${i18n("js_commonRelativeTimeShortMinute")})`);
+		if(!!found && found.length >= 3 && re.test(found[2])) {
 			return str.replace(found[2], (new Date(slUtil.asSafeNumericDate(found[1]))).getRelativeTimeString());
 		}
 		return null;
@@ -1785,12 +2024,13 @@ const slUtil = (function() {
 		const buttonStyle = "display:inline-block; background:#0056b3; color:white; padding:6px 12px; border-radius:4px; line-height:1.4em; cursor:pointer; user-select:none;";
 		const linkStyle = "color:blue; text-decoration:underline; cursor:pointer;";
 
-		const str =	`<div id='requiredPermissionsMsg' style='all:revert;${frameStyle}${style}'>` +
-						"<strong style='color:#795100; line-height:2em;'>Permission Required</strong><br>" +
-						"The required permission <b>Access your data for all websites</b> is not allowed by the browser. " +
-						`<span><span id='learnMoreLink' style='${linkStyle}'>Learn more</span></span><br><br>` +
-						`<span id='requestPermissionsLink' style='${buttonStyle}'>Request Permissions</span>` +
-					"</div>";
+		const str =	(`<div id='requiredPermissionsMsg' style='all:revert;${frameStyle}${style}'>` +
+						`<strong style='color:#795100; line-height:2em;'>${i18n("js_commonUtilPermissionRequiredTitle")}</strong><br>` +
+						`${i18n("js_commonUtilPermissionRequiredText")} ` +
+						`<span><span id='learnMoreLink' style='${linkStyle}'>${i18n("js_commonUtilPermissionRequiredLearnMore")}</span></span><br><br>` +
+						`<span id='requestPermissionsLink' style='${buttonStyle}'>${i18n("js_commonUtilPermissionRequiredButtonText")}</span>` +
+					"</div>").replace(/"([^"]+)"/mg, "<b>$1</b>");
+
 		return {
 			docFragment: (new DOMParser).parseFromString(str, "text/html").body.firstChild,
 			learnMoreAnchorId: "learnMoreLink",
@@ -1832,23 +2072,47 @@ const slUtil = (function() {
 
 		const tooltipLines = [];
 
-		tooltipLines.push(`Title:\u2003${title}`);
-		tooltipLines.push(`URL:\u2003${url}`);
-		if(!!error) tooltipLines.push(`Error:\u2003${error}`);
-		if(!!format) tooltipLines.push(`Format:\u2003${format}`);
-		if(!!update) tooltipLines.push(`Update:\u2003${update}`);
-		if(!!item) tooltipLines.push(`Items:\u2003${item}`);
-		if(!!expired) tooltipLines.push(`Expired:\u2003Yes`);
-		if(!!fixableParseErrors) tooltipLines.push(`Warning:\u2003Has fixable parsing errors. May take longer to process.`);
-		tooltipLines.push("\n\u2731 Use Middle-click to preview this feed.");
+		tooltipLines.push(`${i18n("js_commonUtilFeedTooltipTitle")}\u2003${title}`);
+		tooltipLines.push(`${i18n("js_commonUtilFeedTooltipUrl")}\u2003${url}`);
+		if(!!error) tooltipLines.push(`${i18n("js_commonUtilFeedTooltipError")}\u2003${error}`);
+		if(!!format) tooltipLines.push(`${i18n("js_commonUtilFeedTooltipFormat")}\u2003${format}`);
+		if(!!update) tooltipLines.push(`${i18n("js_commonUtilFeedTooltipUpdate")}\u2003${update}`);
+		if(!!item) tooltipLines.push(`${i18n("js_commonUtilFeedTooltipItems")}\u2003${item}`);
+		if(!!expired) tooltipLines.push(`${i18n("js_commonUtilFeedTooltipExpired")}\u2003${i18n("js_commonUtilFeedTooltipYes")}`);
+		if(!!fixableParseErrors) tooltipLines.push(`${i18n("js_commonUtilFeedTooltipWarning")}\u2003${i18n("js_commonUtilFeedTooltipWarningFixable")}`);
+		tooltipLines.push(`\n${i18n("js_commonUtilFeedTooltipInstructionPreview")}`);
 
 		return tooltipLines.join("\n");
 	}
 
 	////////////////////////////////////////////////////////////////////////////////////
 	function applyDocumentLocalization(doc) {
-		doc.documentElement.dir = browser.i18n.getMessage("@@bidi_dir");
-		doc.documentElement.lang = browser.i18n.getUILanguage();
+		doc.documentElement.dir = localization.getDocumentDirection();
+		doc.documentElement.lang = localization.getDocumentLanguage();
+	}
+
+	////////////////////////////////////////////////////////////////////////////////////
+	async function initializeI18nDocument(doc) {
+
+		await localization.initialize();
+
+		let		list, msg;
+
+		// Initialize i18n textContent
+		list = doc.querySelectorAll("[data-i18n]");
+		for(let i=0, len=list.length; i<len; ++i) {
+			msg = i18n(list[i].getAttribute("data-i18n"));
+			if(msg) list[i].textContent = msg;
+		}
+
+		// Initialize i18n title
+		list = doc.querySelectorAll("[data-i18n-title]");
+		for(let i=0, len=list.length; i<len; ++i) {
+			msg = i18n(list[i].getAttribute("data-i18n-title"));
+			if(msg) list[i].title = msg;
+		}
+
+		applyDocumentLocalization(doc);
 	}
 
 	////////////////////////////////////////////////////////////////////////////////////
@@ -1934,6 +2198,7 @@ const slUtil = (function() {
 		isVersionLessThen: isVersionLessThen,
 		createFeedTooltipText: createFeedTooltipText,
 		applyDocumentLocalization: applyDocumentLocalization,
+		initializeI18nDocument: initializeI18nDocument,
 		debug_storedKeys_list: debug_storedKeys_list,
 		debug_storedKeys_purge: debug_storedKeys_purge,
 		debug_alarms_list: debug_alarms_list,
