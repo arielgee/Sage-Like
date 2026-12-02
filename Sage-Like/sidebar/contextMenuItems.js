@@ -13,13 +13,13 @@ const ContextMenuItems = [
 	{
 		id: "mnuTreeOpenFeedSubmenu",
 		class: "ctx-menu-item tree-item-ctx ctx-menu-submenu-parent",
-		text: "Open in a New",
+		text: "Open in",
 		group: 1,
 		submenuItems: [
 			{
 				id: "mnuTreeOpenFeedNewTab",
 				class: "ctx-menu-item tree-item-ctx",
-				text: "Tab",
+				text: "New Tab",
 				shortcut: "t",
 				accelerator: "T",
 				group: 1,
@@ -27,7 +27,7 @@ const ContextMenuItems = [
 			{
 				id: "mnuTreeOpenFeedNewContainerTab",
 				class: "ctx-menu-item tree-item-ctx",
-				text: "Container Tab...",
+				text: "New Container Tab...",
 				shortcut: "b",
 				accelerator: "B",
 				group: 1,
@@ -35,7 +35,7 @@ const ContextMenuItems = [
 			{
 				id: "mnuTreeOpenFeedNewWin",
 				class: "ctx-menu-item tree-item-ctx",
-				text: "Window",
+				text: "New Window",
 				shortcut: "w",
 				accelerator: "W",
 				group: 1,
@@ -43,7 +43,7 @@ const ContextMenuItems = [
 			{
 				id: "mnuTreeOpenFeedNewPrivateWin",
 				class: "ctx-menu-item tree-item-ctx",
-				text: "Private Window",
+				text: "New Private Window",
 				shortcut: "v",
 				accelerator: "V",
 				group: 1,
@@ -162,13 +162,13 @@ const ContextMenuItems = [
 	{
 		id: "mnuListOpenFeedItemSubmenu",
 		class: "ctx-menu-item list-item-ctx ctx-menu-submenu-parent",
-		text: "Open in a New",
+		text: "Open in",
 		group: 9,
 		submenuItems: [
 			{
 				id: "mnuListOpenFeedItemNewTab",
 				class: "ctx-menu-item list-item-ctx",
-				text: "Tab",
+				text: "New Tab",
 				shortcut: "t",
 				accelerator: "T",
 				group: 9,
@@ -176,7 +176,7 @@ const ContextMenuItems = [
 			{
 				id: "mnuListOpenFeedItemNewReaderTab",
 				class: "ctx-menu-item list-item-ctx",
-				text: "Reader Tab",
+				text: "New Reader Tab",
 				shortcut: "e",
 				accelerator: "E",
 				group: 9,
@@ -184,7 +184,7 @@ const ContextMenuItems = [
 			{
 				id: "mnuListOpenFeedItemNewContainerTab",
 				class: "ctx-menu-item list-item-ctx",
-				text: "Container Tab...",
+				text: "New Container Tab...",
 				shortcut: "b",
 				accelerator: "B",
 				group: 9,
@@ -192,7 +192,7 @@ const ContextMenuItems = [
 			{
 				id: "mnuListOpenFeedItemNewWin",
 				class: "ctx-menu-item list-item-ctx",
-				text: "Window",
+				text: "New Window",
 				shortcut: "w",
 				accelerator: "W",
 				group: 9,
@@ -200,7 +200,7 @@ const ContextMenuItems = [
 			{
 				id: "mnuListOpenFeedItemNewPrivateWin",
 				class: "ctx-menu-item list-item-ctx",
-				text: "Private Window",
+				text: "New Private Window",
 				shortcut: "v",
 				accelerator: "V",
 				group: 9,
