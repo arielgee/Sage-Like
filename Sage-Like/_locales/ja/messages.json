@@ -1391,27 +1391,27 @@
 		"description": "Context menu item to open feed or feed item"
 	},
 	"js_contextMenuOpenInNew": {
-		"message": "新しい",
+		"message": "次で開く",
 		"description": "Parent context menu item that opens a submenu of open options. This is sentence fragment 1 and must combine naturally with each submenu text."
 	},
 	"js_contextMenuOpenNewTab": {
-		"message": "タブで開く",
+		"message": "新しいタブ",
 		"description": "Context menu item to open feed or feed item in new tab. Submenu item text (sentence fragment 2) appended to 'js_contextMenuOpenInNew'; together they must read naturally."
 	},
 	"js_contextMenuOpenNewReaderTab": {
-		"message": "リーダータブで開く",
+		"message": "新しいリーダータブ",
 		"description": "Context menu item to open feed or feed item in new reader tab. Submenu item text (sentence fragment 2) appended to 'js_contextMenuOpenInNew'; together they must read naturally."
 	},
 	"js_contextMenuOpenNewContainerTab": {
-		"message": "コンテナータブで開く…",
+		"message": "新しいコンテナータブ…",
 		"description": "Context menu item to open feed or feed item in new container tab. Submenu item text (sentence fragment 2) appended to 'js_contextMenuOpenInNew'; together they must read naturally."
 	},
 	"js_contextMenuOpenNewWin": {
-		"message": "ウィンドウで開く",
+		"message": "新しいウィンドウ",
 		"description": "Context menu item to open feed or feed item in new window. Submenu item text (sentence fragment 2) appended to 'js_contextMenuOpenInNew'; together they must read naturally."
 	},
 	"js_contextMenuOpenNewPrivateWin": {
-		"message": "プライベートウィンドウで開く",
+		"message": "新しいプライベートウィンドウ",
 		"description": "Context menu item to open feed or feed item in private window. Submenu item text (sentence fragment 2) appended to 'js_contextMenuOpenInNew'; together they must read naturally."
 	},
 	"js_contextMenuOpenAllUnread": {

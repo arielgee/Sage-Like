@@ -1395,23 +1395,23 @@
 		"description": "Parent context menu item that opens a submenu of open options. This is sentence fragment 1 and must combine naturally with each submenu text."
 	},
 	"js_contextMenuOpenNewTab": {
-		"message": "un nouvel onglet",
+		"message": "Nouvel onglet",
 		"description": "Context menu item to open feed or feed item in new tab. Submenu item text (sentence fragment 2) appended to 'js_contextMenuOpenInNew'; together they must read naturally."
 	},
 	"js_contextMenuOpenNewReaderTab": {
-		"message": "un nouvel onglet en mode lecture",
+		"message": "Nouvel onglet en mode lecture",
 		"description": "Context menu item to open feed or feed item in new reader tab. Submenu item text (sentence fragment 2) appended to 'js_contextMenuOpenInNew'; together they must read naturally."
 	},
 	"js_contextMenuOpenNewContainerTab": {
-		"message": "un nouvel onglet conteneur…",
+		"message": "Nouvel onglet conteneur…",
 		"description": "Context menu item to open feed or feed item in new container tab. Submenu item text (sentence fragment 2) appended to 'js_contextMenuOpenInNew'; together they must read naturally."
 	},
 	"js_contextMenuOpenNewWin": {
-		"message": "une nouvelle fenêtre",
+		"message": "Nouvelle fenêtre",
 		"description": "Context menu item to open feed or feed item in new window. Submenu item text (sentence fragment 2) appended to 'js_contextMenuOpenInNew'; together they must read naturally."
 	},
 	"js_contextMenuOpenNewPrivateWin": {
-		"message": "une nouvelle fenêtre privée",
+		"message": "Nouvelle fenêtre privée",
 		"description": "Context menu item to open feed or feed item in private window. Submenu item text (sentence fragment 2) appended to 'js_contextMenuOpenInNew'; together they must read naturally."
 	},
 	"js_contextMenuOpenAllUnread": {

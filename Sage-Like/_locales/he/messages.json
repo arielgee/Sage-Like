@@ -1391,7 +1391,7 @@
 		"description": "Context menu item to open feed or feed item"
 	},
 	"js_contextMenuOpenInNew": {
-		"message": "פתיחה ב",
+		"message": "פתח ב",
 		"description": "Parent context menu item that opens a submenu of open options. This is sentence fragment 1 and must combine naturally with each submenu text."
 	},
 	"js_contextMenuOpenNewTab": {
