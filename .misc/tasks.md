@@ -1277,11 +1277,11 @@
 * in preferences, when viewport is smaller then the page width and pressing the tab key moves focus to an element outside the viewport, the page layout gets fucked.
 * update 7 PR screenshots in the extension page
 * consider having a localization preference that is not bound to the browser locale. => done in `i18n-with-user-pref` branch
+* STANDING TASK: Check the `<select>` control in the preferences page. Are the colors of the `<option>` in dark mode are readable when hovered => that's enough
 ---
 
 
 ## Now
-> STANDING TASK: Check the `<select>` control in the preferences page. Are the colors of the `<option>` in dark mode are readable when hovered
 ---
 
 
