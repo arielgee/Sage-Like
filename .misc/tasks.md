@@ -1288,6 +1288,7 @@
 ## Next
 * add support for opening feed and feed-item links in split-view from the context menu. this feature is still not implemented in Fx as an extension API. [bugzilla: `bug 2016749` `bug 2016928`]
 	* split view minimal support start at v149, and not fully implemented at v152.0.6 (when this was written).
+	* `IMPORTANT:` the implementation should check if split view's API is available before showing the menu item.
 	* the context menu item `Open in Split View` should only be shown when the current tab is NOT in a split view.
 	* browser.tabs.SPLIT_VIEW_ID_NONE: https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/tabs/SPLIT_VIEW_ID_NONE
 	* tabs.Tab.splitViewId: https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/tabs/Tab
